@@ -26,8 +26,8 @@ export function printWelcomeBanner() {
   console.log(
     pc.bold(
       pc.cyan("│ ") +
-        pc.yellow("🖼️  ImgUtil CLI") +
-        pc.dim(" - Lightweight Image Cloud & Keyring Tool   ") +
+        pc.yellow("🖼️  img") +
+        pc.dim(" - Lightweight Image Cloud CLI Tool               ") +
         pc.cyan("│")
     )
   );

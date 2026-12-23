@@ -24,7 +24,7 @@ describe("ImageKit service upload payload serialization", () => {
       publicKey: "test_public",
       privateKey: "test_private",
       urlEndpoint: "https://ik.imagekit.io/test/",
-      source: "keyring",
+      source: "file",
     });
 
     // Mock client.files.upload

@@ -1,10 +1,11 @@
+import fs from "fs";
 import { confirm } from "@inquirer/prompts";
 import pc from "picocolors";
 import {
   getCredentials,
+  getCredentialsPath,
   clearCredentials,
   hasCredentials,
-  isKeyringAvailable,
 } from "../services/keyring.js";
 import { testConnection } from "../services/imagekit.js";
 import { runOnboardingWizard } from "./init.js";
@@ -54,7 +55,7 @@ export async function handleAuthStatus() {
   const creds = getCredentials();
 
   if (!creds.publicKey && !creds.privateKey) {
-    printWarning("No credentials found in OS Keyring or environment variables.");
+    printWarning("No credentials found in local credentials file or environment variables.");
     console.log(`Run ${pc.cyan("img init")} or ${pc.cyan("img auth login")} to authenticate.`);
     return;
   }
@@ -72,14 +73,23 @@ export async function handleAuthStatus() {
     spinner.fail(pc.red(`Connection status: Error (${testRes.message})`));
   }
 
-  printSummary("ImgUtil Authentication Status", [
-    ["Storage Provider", creds.source === "keyring" ? "Ubuntu GNOME Keyring" : "Environment Variables"],
-    ["Keyring Available", isKeyringAvailable() ? "Yes (/usr/bin/secret-tool)" : "No"],
+  const summaryRows = [
+    [
+      "Storage Provider",
+      creds.source === "file" ? "Credentials File" : "Environment Variables",
+    ],
+  ];
+  if (creds.source === "file") {
+    summaryRows.push(["Credentials File", getCredentialsPath()]);
+  }
+  summaryRows.push(
     ["Public Key", creds.publicKey || pc.dim("(not set)")],
     ["URL Endpoint", creds.urlEndpoint || pc.dim("(not set)")],
     ["Private Key", maskedPrivate],
-    ["Status", testRes.success ? pc.green("Active") : pc.red("Invalid / Expired")],
-  ]);
+    ["Status", testRes.success ? pc.green("Active") : pc.red("Invalid / Expired")]
+  );
+
+  printSummary("img Authentication Status", summaryRows);
 }
 
 /**
@@ -91,8 +101,18 @@ export async function handleAuthLogout() {
     return;
   }
 
+  const creds = getCredentials();
+  const fileExists = fs.existsSync(getCredentialsPath());
+
+  if (!fileExists && creds.source === "env") {
+    printInfo(
+      "Credentials are currently provided via environment variables (not a saved file) and cannot be deleted by `img auth logout`."
+    );
+    return;
+  }
+
   const shouldLogout = await confirm({
-    message: "Are you sure you want to remove ImageKit credentials from OS Keyring?",
+    message: "Are you sure you want to remove saved ImageKit credentials?",
     default: false,
   });
 
@@ -102,5 +122,11 @@ export async function handleAuthLogout() {
   }
 
   clearCredentials();
-  printSuccess("Credentials cleared from OS Keyring.");
+  printSuccess("Credentials cleared from local credentials file.");
+
+  if (creds.source === "env") {
+    printInfo(
+      "Environment variables are still set and will continue to be used for authentication."
+    );
+  }
 }

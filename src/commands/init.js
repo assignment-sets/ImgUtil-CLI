@@ -1,13 +1,16 @@
 import { input, password, confirm } from "@inquirer/prompts";
 import pc from "picocolors";
-import { saveCredentials, isKeyringAvailable, getCredentials } from "../services/keyring.js";
+import {
+  saveCredentials,
+  getCredentials,
+  getCredentialsPath,
+} from "../services/keyring.js";
 import { testConnection } from "../services/imagekit.js";
-import { setConfig, getConfig } from "../services/config.js";
+import { setConfig, getConfig, getConfigFilePath } from "../services/config.js";
 import {
   printWelcomeBanner,
   printSuccess,
   printError,
-  printWarning,
   printInfo,
   createSpinner,
   printSummary,
@@ -21,22 +24,20 @@ import {
 export async function runOnboardingWizard(options = {}) {
   printWelcomeBanner();
 
-  if (!isKeyringAvailable()) {
-    printWarning(
-      "Linux secret-tool is not found on your system.\nPlease install it: sudo apt install libsecret-tools"
-    );
-  }
-
   const existingCreds = getCredentials();
-  if (existingCreds.source === "keyring" && !options.reauth) {
+  if (existingCreds.source === "file" && !options.reauth) {
     const shouldOverwrite = await confirm({
-      message: "Credentials are already stored in your OS Keyring. Do you want to update them?",
+      message: "Credentials are already saved locally. Do you want to update them?",
       default: false,
     });
     if (!shouldOverwrite) {
       printInfo("Keeping existing credentials.");
       return;
     }
+  } else if (existingCreds.source === "env") {
+    printInfo(
+      "Environment variables are currently set and will take precedence over saved credentials."
+    );
   }
 
   console.log(pc.bold(pc.cyan("Step 1: Obtain your ImageKit API Credentials")));
@@ -102,15 +103,15 @@ export async function runOnboardingWizard(options = {}) {
     }
   }
 
-  // Save credentials securely to GNOME Keyring
-  const saveSpinner = createSpinner("Saving credentials securely into OS Keyring...").start();
+  // Save credentials locally
+  const saveSpinner = createSpinner("Saving credentials locally...").start();
   try {
     saveCredentials(credentials);
     saveSpinner.succeed(
-      pc.green("Saved credentials to Ubuntu GNOME Keyring (zero plaintext files on disk).")
+      pc.green(`Saved credentials to ${getCredentialsPath()} (0600 permissions on POSIX).`)
     );
   } catch (err) {
-    saveSpinner.fail(pc.red(`Failed to save to Keyring: ${err.message}`));
+    saveSpinner.fail(pc.red(`Failed to save credentials: ${err.message}`));
     return;
   }
 
@@ -128,14 +129,14 @@ export async function runOnboardingWizard(options = {}) {
     autoCopy,
   });
 
-  printSuccess("Preferences saved to ~/.config/imgutil/config.json");
+  printSuccess(`Preferences saved to ${getConfigFilePath()}`);
 
   // Onboarding summary
-  printSummary("Setup Complete! Ready to use ImgUtil", [
+  printSummary("Setup Complete! Ready to use img", [
     ["Public Key", credentials.publicKey],
     ["URL Endpoint", credentials.urlEndpoint],
-    ["Private Key", "•••••••••••••••• (Encrypted in Keyring)"],
-    ["Storage", "Ubuntu Keyring (Secret Service)"],
+    ["Private Key", "•••••••••••••••• (Saved locally, 0600)"],
+    ["Storage", getCredentialsPath()],
   ]);
 
   console.log(pc.bold("Quick Start Commands:"));

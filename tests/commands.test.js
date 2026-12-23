@@ -76,4 +76,36 @@ describe("CLI Commander Program", () => {
     expect(findCmd.options.some((o) => o.flags.includes("-a"))).toBe(true);
     expect(findCmd.options.some((o) => o.flags.includes("-t"))).toBe(true);
   });
+
+  it("should register auth subcommands 'login', 'status', and 'logout'", () => {
+    const program = createProgram();
+    const authCmd = program.commands.find((c) => c.name() === "auth");
+    expect(authCmd).toBeDefined();
+
+    const subcommandNames = authCmd.commands.map((c) => c.name());
+    expect(subcommandNames).toContain("login");
+    expect(subcommandNames).toContain("status");
+    expect(subcommandNames).toContain("logout");
+  });
+
+  it("should not mention platform-specific keyring terms in help or descriptions", () => {
+    const program = createProgram();
+    const forbidden = /secret-tool|gnome|ubuntu|keyring|imgutil|img-cli-util/i;
+
+    const texts = [program.description(), program.helpInformation()];
+    const collect = (commands) => {
+      for (const cmd of commands) {
+        texts.push(cmd.description());
+        texts.push(cmd.helpInformation());
+        if (cmd.commands?.length) {
+          collect(cmd.commands);
+        }
+      }
+    };
+    collect(program.commands);
+
+    for (const text of texts) {
+      expect(text).not.toMatch(forbidden);
+    }
+  });
 });

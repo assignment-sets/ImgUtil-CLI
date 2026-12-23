@@ -1,155 +1,125 @@
-import { execFileSync, spawnSync } from "child_process";
-
-const SERVICE_NAME = "imgutil";
-const KEY_PUBLIC = "imagekit_public_key";
-const KEY_PRIVATE = "imagekit_private_key";
-const KEY_ENDPOINT = "imagekit_url_endpoint";
+import fs from "fs";
+import path from "path";
+import { getConfigDir, ensureConfigDir } from "./config.js";
 
 /**
- * Checks whether secret-tool is available on the current system.
- * @returns {boolean}
- */
-export function isKeyringAvailable() {
-  try {
-    const result = spawnSync("which", ["secret-tool"], { stdio: "ignore" });
-    return result.status === 0;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Stores a secret in GNOME Keyring using secret-tool.
- * @param {string} keyName 
- * @param {string} secretValue 
- * @param {string} [label] 
- */
-export function setSecret(keyName, secretValue, label = "ImgUtil Secret") {
-  if (!isKeyringAvailable()) {
-    throw new Error(
-      "secret-tool is not available on this system. Please install libsecret-tools: sudo apt install libsecret-tools"
-    );
-  }
-
-  const result = spawnSync(
-    "secret-tool",
-    ["store", `--label=${label}`, "service", SERVICE_NAME, "key", keyName],
-    {
-      input: secretValue,
-      encoding: "utf-8",
-    }
-  );
-
-  if (result.status !== 0) {
-    throw new Error(`Failed to store secret '${keyName}' in keyring: ${result.stderr?.trim() || "unknown error"}`);
-  }
-}
-
-/**
- * Retrieves a secret from GNOME Keyring using secret-tool.
- * @param {string} keyName 
+ * Trims a string value and returns null if missing or empty.
+ * @param {unknown} value
  * @returns {string|null}
  */
-export function getSecret(keyName) {
-  if (!isKeyringAvailable()) {
+function trimNonEmpty(value) {
+  if (typeof value !== "string") {
     return null;
   }
-
-  try {
-    const result = spawnSync(
-      "secret-tool",
-      ["lookup", "service", SERVICE_NAME, "key", keyName],
-      {
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }
-    );
-
-    if (result.status === 0 && result.stdout) {
-      const val = result.stdout.trim();
-      return val.length > 0 ? val : null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
- * Clears a secret from GNOME Keyring using secret-tool.
- * @param {string} keyName 
+ * Resolves the path to credentials.json inside the img config directory.
+ * @returns {string}
  */
-export function deleteSecret(keyName) {
-  if (!isKeyringAvailable()) {
-    return;
-  }
+export function getCredentialsPath() {
+  return path.join(getConfigDir(), "credentials.json");
+}
 
+/**
+ * Safely reads and parses credentials.json.
+ * Never throws on missing file, corrupt JSON, or non-object JSON.
+ * @returns {{ publicKey: string|null, privateKey: string|null, urlEndpoint: string|null }}
+ */
+function readCredentialsFile() {
   try {
-    spawnSync("secret-tool", ["clear", "service", SERVICE_NAME, "key", keyName], {
-      stdio: "ignore",
-    });
+    const content = fs.readFileSync(getCredentialsPath(), "utf-8");
+    const parsed = JSON.parse(content);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { publicKey: null, privateKey: null, urlEndpoint: null };
+    }
+    return {
+      publicKey: trimNonEmpty(parsed.publicKey),
+      privateKey: trimNonEmpty(parsed.privateKey),
+      urlEndpoint: trimNonEmpty(parsed.urlEndpoint),
+    };
   } catch {
-    // Ignore clear failure
+    return { publicKey: null, privateKey: null, urlEndpoint: null };
   }
 }
 
 /**
- * Retrieves credentials from keyring, with fallback to environment variables.
- * @returns {{ publicKey: string|null, privateKey: string|null, urlEndpoint: string|null, source: 'keyring'|'env'|'none' }}
+ * Retrieves ImageKit credentials from environment variables or credentials.json.
+ * Priority: environment variables > credentials.json > none.
+ * @returns {{ publicKey: string|null, privateKey: string|null, urlEndpoint: string|null, source: "env"|"file"|"none" }}
  */
 export function getCredentials() {
-  const keyPublic = getSecret(KEY_PUBLIC);
-  const keyPrivate = getSecret(KEY_PRIVATE);
-  const keyEndpoint = getSecret(KEY_ENDPOINT);
-
-  if (keyPublic && keyPrivate && keyEndpoint) {
-    return {
-      publicKey: keyPublic,
-      privateKey: keyPrivate,
-      urlEndpoint: keyEndpoint,
-      source: "keyring",
-    };
-  }
-
-  // Fallback to environment variables (for CI/CD or docker)
-  const envPublic = process.env.IMAGEKIT_PUBLIC_KEY || process.env.IMGUTIL_PUBLIC_KEY;
-  const envPrivate = process.env.IMAGEKIT_PRIVATE_KEY || process.env.IMGUTIL_PRIVATE_KEY;
-  const envEndpoint = process.env.IMAGEKIT_URL_ENDPOINT || process.env.IMGUTIL_URL_ENDPOINT;
+  const envPublic =
+    trimNonEmpty(process.env.IMAGEKIT_PUBLIC_KEY) ||
+    trimNonEmpty(process.env.IMG_PUBLIC_KEY);
+  const envPrivate =
+    trimNonEmpty(process.env.IMAGEKIT_PRIVATE_KEY) ||
+    trimNonEmpty(process.env.IMG_PRIVATE_KEY);
+  const envEndpoint =
+    trimNonEmpty(process.env.IMAGEKIT_URL_ENDPOINT) ||
+    trimNonEmpty(process.env.IMG_URL_ENDPOINT);
 
   if (envPublic && envPrivate && envEndpoint) {
     return {
-      publicKey: envPublic.trim(),
-      privateKey: envPrivate.trim(),
-      urlEndpoint: envEndpoint.trim(),
+      publicKey: envPublic,
+      privateKey: envPrivate,
+      urlEndpoint: envEndpoint,
       source: "env",
     };
   }
 
+  const fileCreds = readCredentialsFile();
+  if (fileCreds.publicKey && fileCreds.privateKey && fileCreds.urlEndpoint) {
+    return {
+      publicKey: fileCreds.publicKey,
+      privateKey: fileCreds.privateKey,
+      urlEndpoint: fileCreds.urlEndpoint,
+      source: "file",
+    };
+  }
+
   return {
-    publicKey: keyPublic || envPublic || null,
-    privateKey: keyPrivate || envPrivate || null,
-    urlEndpoint: keyEndpoint || envEndpoint || null,
+    publicKey: envPublic || fileCreds.publicKey || null,
+    privateKey: envPrivate || fileCreds.privateKey || null,
+    urlEndpoint: envEndpoint || fileCreds.urlEndpoint || null,
     source: "none",
   };
 }
 
 /**
- * Securely stores ImageKit credentials into the Keyring.
- * @param {{ publicKey: string, privateKey: string, urlEndpoint: string }} creds 
+ * Saves ImageKit credentials to credentials.json with owner-only permissions.
+ * @param {{ publicKey: string, privateKey: string, urlEndpoint: string }} creds
  */
 export function saveCredentials({ publicKey, privateKey, urlEndpoint }) {
-  setSecret(KEY_PUBLIC, publicKey.trim(), "ImgUtil ImageKit Public Key");
-  setSecret(KEY_PRIVATE, privateKey.trim(), "ImgUtil ImageKit Private Key");
-  setSecret(KEY_ENDPOINT, urlEndpoint.trim(), "ImgUtil ImageKit URL Endpoint");
+  ensureConfigDir();
+  const credFile = getCredentialsPath();
+  const payload = {
+    publicKey: publicKey.trim(),
+    privateKey: privateKey.trim(),
+    urlEndpoint: urlEndpoint.trim(),
+  };
+  fs.writeFileSync(credFile, JSON.stringify(payload, null, 2), {
+    encoding: "utf-8",
+    mode: 0o600,
+  });
+  if (process.platform !== "win32") {
+    fs.chmodSync(credFile, 0o600);
+  }
 }
 
 /**
- * Removes all ImgUtil credentials from Keyring.
+ * Removes credentials.json if it exists.
  */
 export function clearCredentials() {
-  deleteSecret(KEY_PUBLIC);
-  deleteSecret(KEY_PRIVATE);
-  deleteSecret(KEY_ENDPOINT);
+  try {
+    fs.unlinkSync(getCredentialsPath());
+  } catch (err) {
+    if (err?.code !== "ENOENT") {
+      throw err;
+    }
+  }
 }
 
 /**

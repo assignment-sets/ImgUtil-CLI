@@ -17,7 +17,7 @@ export function createProgram() {
     .name("img")
     .description(
       pc.bold(pc.cyan("img")) +
-        " - Lightweight Image Utility CLI with Ubuntu Keyring security, instant CDN upload & fuzzy search"
+        " - Lightweight Image Utility CLI with instant CDN upload, clipboard sync & fuzzy search"
     )
     .version("1.0.0", "-v, --version", "Output the current version")
     .helpOption("-h, --help", "Display help for command");
@@ -26,7 +26,7 @@ export function createProgram() {
   program
     .command("init")
     .alias("setup")
-    .description("Interactive first-time onboarding wizard to configure ImageKit credentials in Keyring")
+    .description("Interactive first-time onboarding wizard to configure ImageKit credentials")
     .action(async () => {
       await runOnboardingWizard();
     });
@@ -34,25 +34,25 @@ export function createProgram() {
   // Auth commands
   const authCmd = program
     .command("auth")
-    .description("Manage ImageKit credentials securely stored in the OS Keyring");
+    .description("Manage ImageKit credentials stored locally or via environment variables");
 
   authCmd
     .command("login")
-    .description("Log in and save ImageKit credentials to GNOME Keyring")
+    .description("Log in and save ImageKit credentials locally")
     .action(async () => {
       await handleAuthLogin();
     });
 
   authCmd
     .command("status")
-    .description("Check keyring credential status and test ImageKit connection")
+    .description("Check credential status and test ImageKit connection")
     .action(async () => {
       await handleAuthStatus();
     });
 
   authCmd
     .command("logout")
-    .description("Remove stored credentials from OS Keyring")
+    .description("Remove saved credentials from local credentials file")
     .action(async () => {
       await handleAuthLogout();
     });
@@ -163,7 +163,7 @@ ${pc.bold(pc.cyan("Examples:"))}
   ${pc.dim("# List recent 20 images:")}
   $ ${pc.cyan("img ls")}
 
-  ${pc.dim("# Check keyring authentication status:")}
+  ${pc.dim("# Check authentication status:")}
   $ ${pc.cyan("img auth status")}
 `
   );
