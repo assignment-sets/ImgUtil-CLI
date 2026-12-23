@@ -1,14 +1,14 @@
-# 🖼️ `img` (ImgUtil CLI)
+# 🖼️ `img`
 
 A lightweight, high-speed CLI tool for uploading, searching, and managing images on cloud CDN storage directly from your terminal.
 
-Designed with **Ubuntu GNOME Keyring security** (fetch-on-demand via `secret-tool`, zero plaintext API keys on disk) and seamless **clipboard integration**.
+Designed with **cross-platform local credentials storage** (a user-only `0600` file in your OS config directory with environment variable overrides) and seamless **clipboard integration**.
 
 ---
 
 ## 🚀 Features
 
-- 🔐 **Zero Plaintext Secrets**: API keys live securely in the OS Keyring (GNOME Keyring / Secret Service API). No `.env` or plaintext token files.
+- 🔐 **Cross-Platform Credentials Storage**: API keys are stored locally in a user-only (`0600`) `credentials.json` inside your OS config directory—outside `.env` files and git repos—with full environment variable override support.
 - ⚡ **Instant Upload & Clipboard Copy**: Run `img up <file>` to upload to global CDN and immediately paste the URL into Markdown, HTML, or chat.
 - 🔍 **Interactive Terminal Fuzzy Finder**: Run `img find` to search past uploads by filename or `#tag`, copy raw/transformed CDN links, or download locally.
 - 🎨 **On-The-Fly CDN Transformations**: Generate resized (`-w`, `-h`), compressed (`-q`), or format-converted (`-f webp|avif`) URLs instantly.
@@ -18,25 +18,29 @@ Designed with **Ubuntu GNOME Keyring security** (fetch-on-demand via `secret-too
 
 ## 📦 Installation
 
+### Requirements:
+- Node.js `>=22.13.0`
+
 ### Global Install via NPM:
 ```bash
-npm install -g img-cli-util
+npm install -g @hellogrb/img
+```
+
+Or run without installing globally:
+```bash
+npx @hellogrb/img init
 ```
 
 ### Local Linking (Development):
 ```bash
-git clone https://github.com/your-username/imgutilapp.git
-cd imgutilapp
+git clone https://github.com/assignment-sets/ImgUtil-CLI.git
+cd ImgUtil-CLI
 npm install
 npm link
 ```
 
-### System Requirements (Linux/Ubuntu):
-- `libsecret-tools` (`secret-tool`): Usually pre-installed on Ubuntu desktop. If missing:
-  ```bash
-  sudo apt install libsecret-tools
-  ```
-- `xclip` (or Wayland compositor) for clipboard integration:
+### Optional (Linux Clipboard):
+- `xclip` (or a Wayland clipboard tool like `wl-clipboard`) for clipboard integration:
   ```bash
   sudo apt install xclip
   ```
@@ -45,13 +49,13 @@ npm link
 
 ## ⚡ Quick Start & Onboarding
 
-Run the onboarding wizard to securely store your [ImageKit](https://imagekit.io) API credentials in your keyring:
+Run the onboarding wizard to validate and save your [ImageKit](https://imagekit.io) API credentials locally:
 
 ```bash
 img init
 ```
 
-The wizard prompts for your **Public Key**, **URL Endpoint**, and **Private Key** (masked input), validates them live against the ImageKit API, and stores them in your OS Keyring.
+The wizard prompts for your **Public Key**, **URL Endpoint**, and **Private Key** (masked input), validates them live against the ImageKit API, and saves them to your local credentials file (`0600`).
 
 ---
 
@@ -131,15 +135,15 @@ img del diagram.png
 img del 65123456789abcdef0123456 -y
 ```
 
-### 6. Authentication & Keyring Status (`img auth`)
+### 6. Authentication & Status (`img auth`)
 ```bash
-# Check current keyring storage status and test connection
+# Check current credential storage status and test connection
 img auth status
 
 # Re-authenticate or update keys
 img auth login
 
-# Clear keys from keyring
+# Clear saved credentials
 img auth logout
 ```
 
@@ -147,9 +151,9 @@ img auth logout
 
 ## 🔒 Security & Architecture
 
-1. **GNOME Keyring / Secret Service**: ImgUtil calls `secret-tool` directly to query secrets from memory/keyring on demand. At no point are API keys written to `.env`, `.bashrc`, or disk files.
-2. **Environment Variable Fallback**: For headless environments (e.g. CI/CD or Docker), ImgUtil also supports reading `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, and `IMAGEKIT_URL_ENDPOINT` from the environment if no keyring entry exists.
-3. **Preferences**: Non-sensitive settings (like default upload folders) are saved in `~/.config/imgutil/config.json`.
+1. **Local Credentials File (`0600`)**: Credentials are saved in `~/.config/img/credentials.json` (Linux/macOS, or `$XDG_CONFIG_HOME/img/credentials.json`) or `%APPDATA%\img\credentials.json` (Windows), inside a `0700` directory with `0600` file permissions on POSIX (similar to AWS CLI / `npm`). Never written to project `.env` files or git repositories.
+2. **Environment Variable Override**: `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, and `IMAGEKIT_URL_ENDPOINT` (or `IMG_*` aliases) override the saved credentials file. Ideal for CI/CD, Docker, or shared machines.
+3. **Preferences**: Non-sensitive settings (such as `autoCopy`) are saved in `config.json` in the same directory.
 
 ---
 

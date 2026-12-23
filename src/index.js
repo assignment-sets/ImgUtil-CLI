@@ -1,3 +1,4 @@
+import fs from "fs";
 import { Command } from "commander";
 import pc from "picocolors";
 import { runOnboardingWizard } from "./commands/init.js";
@@ -8,7 +9,10 @@ import { handleGet } from "./commands/get.js";
 import { handleList } from "./commands/list.js";
 import { handleDelete } from "./commands/delete.js";
 import { handleUrl } from "./commands/url.js";
-import { hasCredentials } from "./services/keyring.js";
+
+const { version } = JSON.parse(
+  fs.readFileSync(new URL("../package.json", import.meta.url), "utf-8")
+);
 
 export function createProgram() {
   const program = new Command();
@@ -19,7 +23,7 @@ export function createProgram() {
       pc.bold(pc.cyan("img")) +
         " - Lightweight Image Utility CLI with instant CDN upload, clipboard sync & fuzzy search"
     )
-    .version("1.0.0", "-v, --version", "Output the current version")
+    .version(version, "-v, --version", "Output the current version")
     .helpOption("-h, --help", "Display help for command");
 
   // Onboarding / Init

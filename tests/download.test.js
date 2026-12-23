@@ -12,7 +12,7 @@ describe("downloadFile security and robustness", () => {
   const tempFiles = [];
 
   const getTempFilePath = (name = "test_download.tmp") => {
-    const tmp = path.join(os.tmpdir(), `imgutil_test_${Date.now()}_${name}`);
+    const tmp = path.join(os.tmpdir(), `img_test_${Date.now()}_${name}`);
     tempFiles.push(tmp);
     return tmp;
   };

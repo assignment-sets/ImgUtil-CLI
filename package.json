@@ -1,12 +1,11 @@
 {
-  "name": "img-cli-util",
-  "version": "1.0.0",
-  "description": "Lightweight image utility CLI with Ubuntu Keyring security, instant CDN upload, clipboard sync, and fuzzy search",
+  "name": "@hellogrb/img",
+  "version": "1.1.0",
+  "description": "Lightweight cross-platform image utility CLI with instant CDN upload, clipboard sync, and fuzzy search",
   "main": "./src/index.js",
   "type": "module",
   "bin": {
-    "img": "./bin/img.js",
-    "imgutil": "./bin/img.js"
+    "img": "./bin/img.js"
   },
   "files": [
     "bin",
@@ -15,12 +14,16 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.13.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "start": "node ./bin/img.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepublishOnly": "npm test"
   },
   "keywords": [
     "image",
@@ -28,13 +31,20 @@
     "imagekit",
     "cdn",
     "upload",
-    "keyring",
-    "secret-tool",
+    "cross-platform",
     "clipboard",
     "fuzzy-search"
   ],
-  "author": "",
+  "author": "Gourab Mondal <mondalgourab140@gmail.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/assignment-sets/ImgUtil-CLI.git"
+  },
+  "homepage": "https://github.com/assignment-sets/ImgUtil-CLI#readme",
+  "bugs": {
+    "url": "https://github.com/assignment-sets/ImgUtil-CLI/issues"
+  },
   "dependencies": {
     "@imagekit/nodejs": "^7.12.1",
     "@inquirer/prompts": "^8.7.2",

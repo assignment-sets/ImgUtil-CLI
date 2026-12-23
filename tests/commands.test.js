@@ -1,11 +1,16 @@
+import fs from "fs";
 import { describe, it, expect } from "vitest";
 import { createProgram } from "../src/index.js";
 
+const pkg = JSON.parse(
+  fs.readFileSync(new URL("../package.json", import.meta.url), "utf-8")
+);
+
 describe("CLI Commander Program", () => {
-  it("should define the program name as 'img' and version '1.0.0'", () => {
+  it("should define the program name as 'img' and match package.json version", () => {
     const program = createProgram();
     expect(program.name()).toBe("img");
-    expect(program.version()).toBe("1.0.0");
+    expect(program.version()).toBe(pkg.version);
   });
 
   it("should have all required core commands registered", () => {
